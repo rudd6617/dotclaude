@@ -1,0 +1,125 @@
+# 1 — 用 Rex 派工：主管 tab 開單，每張單一個 tab 加一個 worktree
+
+狀態：只規劃，未實作（2026-11-15 定稿；2026-12-07 從 herdr 改成 Rex）。使用者目前用不到，等需要時再動工。
+
+## 需求
+
+- 一個專案一個 Rex session，一張單一個 tab（Rex CLI 叫 window）。
+- 一個常駐的主管 tab。使用者把需求丟給它，它判斷單子屬於哪個專案，開 worktree 和 tab，寫任務書 `BRIEF.md`，再起一個 agent。
+- 單子做完後，關掉 worktree 和 tab。
+
+## 為什麼從 herdr 換成 Rex
+
+- herdr 這邊：`herdr worktree create` 一定另開一個 workspace，workspace 清單又是平的不能分組，所以本來就不用它的原生 worktree 指令（2026-11-15 實測，herdr 0.9.4）。所以設計裡沒有任何一步非用 herdr 不可。
+- Rex 這邊：Claude Code 原生會回報 Rex 的 Program Status（OSC 7501），Rex 直接知道 agent 在做事、做完了、還是在等人。「主管不輪詢」需要的正是這個。
+
+## 已確認的事實
+
+2026-12-07 在暫存 repo 上實測，Rex server `0.1.0-preview.25`、Claude Code 2.1.337，worktree 開在真實路徑 `~/Documents/.worktrees/<專案>/<slug>`。
+
+- 從別的 session 開單分頁可以，分頁名可以用中文：`rex window new -s <session> "<slug> 中文短名" -c <worktree> --focus=false --json -- claude "<prompt>"`，prompt 會被收到。
+- 狀態回報實測過的有 `idle` → `working` → `done`，還有 `blocked`（`kind=permission`）。讀法是 `rex block call -s <session> -b <block> program_status`。Rex 會用分頁指示燈、session 清單標記、macOS 通知（Settings › Notifications › Program Activity）顯示這些狀態。
+- **跨 session 操作時，每個指令都要帶 `-s <session>`**：就算 `-b` 給的是完整 block ID，沒帶 `-s` 一樣報 `not found`。
+- 收單順序不影響結果：先刪 worktree，留在那個目錄的 shell 照樣能跑 `pwd`、`ls`，之後分頁也照常關得掉。
+- Claude Code 第一次進到 worktree 會問「信任這個資料夾嗎」，那時 Rex 顯示 `blocked`。照它的說明，同意一次就信任整個 repo，所以主資料夾信任過的專案應該不會再問（未拿真專案驗證）。
+- 主管必須直接跑在 Rex 分頁裡（有 `REX_BLOCK`）。如果疊成 Rex 裡面跑 herdr、herdr 裡面再跑 Claude，Rex 讀不到狀態，紀錄是空的。
+- Rex 沒有具名 agent，單子靠「session label + tab label」來找。slug 還是只用小寫英數，因為分支名和路徑都會用到它；tab 名稱可以用中文。
+- `rex window new` 沒加 `--keep-open` 的話，agent 結束，分頁也跟著關掉。實作者的分頁不加這個參數（裡面的 agent 結束了也不用留著）。
+
+## 和 Matt Pocock 做法的差異
+
+- 相同：先寫任務書；一張單一個隔離分支；做完就清掉。
+- 不同：Pocock 的派工者是 TypeScript 程式（Sandcastle `run()`），不是 agent；實作 agent 預設 AFK。本設計由 agent 派工，而且有 ask-first，人一直在迴圈裡。
+- 借用：Pocock 的票以「驗收條件」為核心，所以 BRIEF 加上這一段。
+- 來源：github.com/mattpocock/sandcastle、github.com/mattpocock/skills
+
+## 和 DeepSeek Super-Agent 的差異
+
+- 來源：github.com/deepseek-ai/dsh-superagent-prototype（2026-11-16 讀 `docs/000`–`004` 與 `prompts/`）
+- 相同：一個主管負責分派；每張單有自己的 session 和目錄（他們也用 `git worktree`）；預設由人合併。
+- 不同：它服務一個團隊，入口是 GitHub 和飛書，目標是盡量不需要人看著；實作者不能直接問人。本設計只服務一個人，使用者在場，每一步都確認。
+- 借用（2026-11-16 使用者同意）：
+  1. 主管不寫需求：BRIEF 原文照貼使用者的話，驗收條件只寫使用者確認過的（出自 `prompts/dispatch.md`）
+  2. 固定的回報狀態：`ready` / `blocked` / `failed` / `dropped`，草稿沒做完算 `blocked`（出自 `prompts/work.md`）
+  3. 中斷後重開：先查 git 再動手，不重做（出自 `docs/003-execution.md` Restart 段）
+  4. 主管不輪詢（出自 `prompts/orchestrator.md`）
+- 不借：允許名單與自動接單、自建資料庫與面板、實作者不能問人、結束後重新開啟同一張單。理由是只有一個人在用，而且人在場。
+
+## 檔案樹
+
+```
+dotclaude/
+├── AGENTS.md                          改：「模式」段加「實作者模式」
+├── .claude/skills/r-dispatch/SKILL.md 新：主管的流程手冊（收單 → 歸屬 → BRIEF → 開單 → 收單）
+├── dispatch/
+│   ├── ticket.sh                      新：open / close 兩個子指令，負責 git 與 rex 的動作
+│   └── BRIEF.template.md              新：任務書範本
+└── tests/ticket.test.sh               新：用暫存 repo 加假的 rex 測 open / close
+```
+
+主管 tab 開在 `~/Documents`，這樣看得到所有專案。
+
+## 數據結構
+
+不另外建專案清單和單據清單。狀態已經在 git 和 Rex 裡：
+
+| 問題 | 答案從哪裡來 |
+|---|---|
+| 有哪些專案 | `~/Documents/*` 裡有 `AGENTS.md` 的 git repo；主管讀各自的 Project Context 判斷歸屬 |
+| 某張單在哪 | label 等於專案名的 session 底下，label 開頭是 `<slug> ` 的 tab（`rex window ls -s <session> --json`） |
+| 某張單的程式碼在哪 | `git worktree list`，路徑 `~/Documents/.worktrees/<專案>/<slug>`，分支 `t/<slug>` |
+
+**開單**（`ticket.sh open <專案> <slug> <BRIEF 檔>`）：
+1. `git worktree add`
+2. 把 BRIEF.md 放進 worktree，並寫進 `.git/info/exclude`，所以永遠不會被 commit
+3. 用 `rex ls --json` 找 label 等於專案名的 session：沒有就 `rex new <專案> -c <主資料夾> --json` 建一個；找到不只一個就停下來問使用者
+4. `rex window new -s <session> "<slug> 中文短名" -c <worktree> --focus=false --json -- claude "以實作者模式讀 BRIEF.md 開工"`，起 agent 的同時就把 prompt 交給它
+
+**收單**（`ticket.sh close <專案> <slug>`）：
+1. 檢查 worktree 沒有未提交的改動，而且分支已經合進 main。任何一項不成立就停下來，不刪
+2. `rex window close -s <session> <window>` → `git worktree remove` → `git branch -d`。順序不影響結果（已實測），先關 tab 只是讓畫面先收乾淨
+
+**合併**（已定：方案 A）：主管在本機跑 `git merge --ff-only`，合併前問使用者。不開 PR。
+
+**BRIEF 分八段**：使用者原話／目標／驗收條件／scope／out-of-scope／ask-first／驗證指令／回報格式
+- 「使用者原話」一字不改照貼。實作者以原話為準，其他段落和原話衝突時照原話做。
+- 驗收條件、scope、out-of-scope 只能寫使用者親口確認過的內容。主管不得自行補充需求、實作計畫或檢查清單。
+
+**主管不輪詢**：開單後，這一輪就結束。主管不用 `sleep`、迴圈、`rex events`、`rex capture` 去看實作者的 tab。實作者的狀態靠 Claude Code 原生的 Program Status 回報給 Rex，再由 Rex 的分頁指示燈和 macOS 通知送到使用者手上，使用者再回主管 tab 說要收單。
+
+**實作者模式**：
+- scope 以內：直接改、跑驗證，然後在自己的分支 commit，不用每一步都先提案
+- 碰到 ask-first 或 out-of-scope：停下來，在自己的 tab 問使用者（Rex 會顯示 `blocked` 或 `done`，並送出通知）
+- 不准做的事：merge、push、刪 worktree
+- BRIEF 寫的驗收條件就是全部門檻：不自己加檢查、審查輪或簽核（借自 pstack `worker.md`）
+- 開工前先看 `git log` 和 `git status`。如果分支上已經有 commit 或改動，代表前一個 agent 中途斷了；先弄清楚做到哪，再接著做，不重做已完成的部分
+- 結束時回報一個狀態，只能從下表選：
+
+| 狀態 | 意思 |
+|---|---|
+| `ready` | 做完了，自我審查過，驗證指令都跑過而且通過。等使用者看 |
+| `blocked` | 需要使用者決定或提供東西才能繼續。草稿沒做完也算這個，就算部分測試已經通過 |
+| `failed` | 做不到，附原因和試過的方法 |
+| `dropped` | 查過之後發現不用做，例如問題重現不了、已經有人修過了。附依據 |
+
+回報內容：狀態、改了什麼、實際跑過的驗證和結果、風險。
+
+## 風險點
+
+| 風險 | 處理 |
+|---|---|
+| `AGENTS.md` 會同步到所有專案 | 只是新增一個模式。沒指定模式的 session 行為不變 |
+| 合併進 main 會改到主資料夾的檔案；thec-ocr-service 的正式服務就從主資料夾跑，合併等於直接上線 | 合併一律問使用者；`r-dispatch` 裡把這種專案特別標出來 |
+| worktree 裡沒有 `Memory.md`（它不進版控） | 實作 agent 靠 BRIEF 就夠 |
+| 實作 agent 寫進 `Learning.md` 的內容，會跟著分支合回 main | 合併時會一起看到 |
+| 不是 git repo 的專案（例如 thec-devflow） | 主管拒收，並告訴使用者原因 |
+| 測試碰到真的 Rex | 測試用假的 `rex` 放在 PATH 最前面 |
+| Rex 還在 preview，CLI 可能改 | 改了會讓 `ticket.sh` 直接報錯，不會悄悄弄壞資料；壞了再跟著改 |
+| 跨 session 忘了帶 `-s`，報 `not found` | `ticket.sh` 的每個 rex 呼叫統一帶 `-s`；fake rex 遇到沒帶 `-s` 就失敗，讓測試擋住 |
+
+## 動工前要再確認
+
+- 上面的實測是在 server `0.1.0-preview.25` 上跑的；App 已內建 `1.0.1`，切過去以後要重跑一次。也看看 1.0.1 用 `-b` 給完整 ID 時還要不要強制帶 `-s`。1.0.1 新增 `--env NAME=VALUE`，可以拿來把單號帶進實作者的分頁。
+- macOS 通知有沒有真的跳出來，使用者還沒確認。
+- 工具權限詢問造成的 `blocked`（不是信任資料夾那一種）還沒實測。
+- 用真專案的 worktree 確認一次：主資料夾信任過以後，不會再跳信任詢問。

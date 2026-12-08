@@ -44,4 +44,30 @@ done > "$p/.claude/Learning.md"
 out=$(run_hook "$p" | context_of 2>/dev/null)
 head -c 2000 <<<"$out" | grep -q '^\[learning\]'; check "oversize nudge within preview" $?
 
+# 4. Oversized Learning must not cost the handoff: Memory arrives whole, under the 10,000-char cut
+p=$(new_project)
+for i in $(seq 1 30); do
+  printf '## 教訓 %d\n%s\n' "$i" "$(printf '這是一段很長的教訓內容%.0s' $(seq 1 40))"
+done > "$p/.claude/Learning.md"
+printf '## 下次入口\n%s\n交接結尾標記\n' "$(printf '交接內容%.0s' $(seq 1 300))" > "$p/.claude/Memory.md"
+raw=$(run_hook "$p")
+out=$(context_of <<<"$raw" 2>/dev/null)
+[ "$(printf '%s' "$out" | python3 -c 'import sys; print(len(sys.stdin.read()))')" -lt 10000 ]
+check "oversize stays under the 10,000-char cut" $?
+grep -q '交接結尾標記' <<<"$out"; check "oversize keeps Memory whole" $?
+grep -q '^## 教訓 30$' <<<"$out"; check "oversize keeps every Learning title" $?
+grep -q '\.claude/Learning\.md' <<<"$out"; check "oversize points to the full Learning file" $?
+python3 -c 'import sys,json; sys.exit(0 if "Learning.md" in json.load(sys.stdin).get("systemMessage","") else 1)' <<<"$raw"
+check "oversize tells the user" $?
+
+# 5. Within budget nothing is dropped and the user is not bothered
+p=$(new_project)
+printf '## 不要用 rm -rf 清 build\n改用 make clean。\n' > "$p/.claude/Learning.md"
+printf '## 下次入口\n接著做 X。\n' > "$p/.claude/Memory.md"
+raw=$(run_hook "$p")
+out=$(context_of <<<"$raw" 2>/dev/null)
+grep -q '改用 make clean。' <<<"$out" && grep -q '接著做 X。' <<<"$out"; check "in-budget keeps both bodies" $?
+python3 -c 'import sys,json; sys.exit(1 if "systemMessage" in json.load(sys.stdin) else 0)' <<<"$raw"
+check "in-budget sends no user message" $?
+
 [ "$FAILS" -eq 0 ] && echo "all passed" || { echo "$FAILS failed"; exit 1; }

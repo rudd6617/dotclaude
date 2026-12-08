@@ -2,14 +2,15 @@
 # SessionStart hook: inject project memory (Learning + Memory) into Claude's context.
 # Strips HTML comment blocks (template instructions) and skips a file that has no
 # real content (only headings / （尚無…） placeholders).
-# Also nudges a convergence pass when Learning.md grows past the threshold.
+# Memory is injected whole; Learning falls back to titles when the two together pass
+# the character threshold. Also nudges a convergence pass.
 CLAUDE_DIR="$CLAUDE_PROJECT_DIR/.claude"
 LEARNING="$CLAUDE_DIR/Learning.md"
 MEMORY="$CLAUDE_DIR/Memory.md"
 
 # Convergence threshold: entries (## headings), total lines, or injected characters.
 # Claude Code replaces context over 10,000 chars with a file path and a 2,000-char
-# preview, so the nudge goes first to survive that cut.
+# preview. Past MAX_CHARS, Learning is injected as titles so the handoff survives.
 MAX_ENTRIES=40
 MAX_LINES=400
 MAX_CHARS=9000
@@ -25,14 +26,23 @@ has_content() {
   grep -qvE '^[[:space:]]*$|^#|^（尚無.*）$' <<<"$1"
 }
 
-CONTENT=""
+count_chars() { printf '%s' "$1" | python3 -c 'import sys; print(len(sys.stdin.read()))'; }
+
+LEARNING_FULL=""
+LEARNING_TITLES=""
+MEMORY_BLOCK=""
 NUDGE=""
+USER_MESSAGE=""
 
 if [ -f "$LEARNING" ]; then
   stripped=$(strip_comments "$LEARNING")
   if has_content "$stripped"; then
-    CONTENT="$CONTENT=== Learning (past mistakes & lessons) ===
+    LEARNING_FULL="=== Learning (past mistakes & lessons) ===
 $stripped
+"
+    LEARNING_TITLES="=== Learning (titles only: the full text is over the injection limit) ===
+全文在 .claude/Learning.md。動到下列任一主題前，先讀該條全文。
+$(grep '^## ' <<<"$stripped")
 "
     entries=$(grep -c '^## ' "$LEARNING")
     lines=$(wc -l < "$LEARNING")
@@ -46,21 +56,32 @@ fi
 if [ -f "$MEMORY" ]; then
   stripped=$(strip_comments "$MEMORY")
   if has_content "$stripped"; then
-    CONTENT="$CONTENT
-=== Memory (where to pick up) ===
+    MEMORY_BLOCK="=== Memory (where to pick up) ===
 $stripped
+
 "
   fi
 fi
 
-[ -z "$CONTENT" ] && exit 0
+[ -z "$MEMORY_BLOCK$LEARNING_FULL" ] && exit 0
 
-chars=$(printf '%s' "$CONTENT" | python3 -c 'import sys; print(len(sys.stdin.read()))')
-if [ -z "$NUDGE" ] && [ "$chars" -ge "$MAX_CHARS" ]; then
-  NUDGE="[learning] 注入內容已 ${chars} 字元，超過 ${MAX_CHARS}；超過 10,000 會被截成 2,000 字預覽。建議收斂 Learning.md、精簡 Memory.md（判準見 ~/Documents/dotclaude/docs/MAINTENANCE.md §4）。
+LEARNING_BLOCK="$LEARNING_FULL"
+chars=$(count_chars "$MEMORY_BLOCK$LEARNING_FULL")
+if [ "$chars" -ge "$MAX_CHARS" ]; then
+  LEARNING_BLOCK="$LEARNING_TITLES"
+  sent=$(count_chars "$MEMORY_BLOCK$LEARNING_TITLES")
+  [ -z "$NUDGE" ] && NUDGE="[learning] Memory.md 加 Learning.md 共 ${chars} 字元，超過 ${MAX_CHARS}，所以 Learning 這次只注入標題。建議收斂 Learning.md、精簡 Memory.md（判準見 ~/Documents/dotclaude/docs/MAINTENANCE.md §4）。
 "
+  USER_MESSAGE="Memory.md 加 Learning.md 共 ${chars} 字元，超過注入上限 ${MAX_CHARS}。這次 Learning.md 只注入標題（實際注入 ${sent} 字元），Memory.md 完整。請收斂 Learning.md。"
 fi
-CONTENT="$NUDGE$CONTENT"
+
+# Memory goes before Learning: if the total still passes Claude Code's cut, the
+# 2,000-char preview holds the handoff.
+CONTENT="$NUDGE$MEMORY_BLOCK$LEARNING_BLOCK"
 
 # SessionStart: additionalContext reaches the model; systemMessage only reaches the user.
-printf '%s' "$CONTENT" | python3 -c 'import sys,json; print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": sys.stdin.read()}}))'
+printf '%s' "$CONTENT" | USER_MESSAGE="$USER_MESSAGE" python3 -c 'import os,sys,json
+out = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": sys.stdin.read()}}
+if os.environ["USER_MESSAGE"]:
+    out["systemMessage"] = os.environ["USER_MESSAGE"]
+print(json.dumps(out))'

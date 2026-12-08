@@ -1,6 +1,6 @@
 # 1 — 用 Rex 派工：主管 tab 開單，每張單一個 tab 加一個 worktree
 
-狀態：只規劃，未實作（2026-11-15 定稿；2026-12-07 從 herdr 改成 Rex）。使用者目前用不到，等需要時再動工。
+狀態：只規劃，未實作（2026-11-15 定稿；2026-12-07 從 herdr 改成 Rex；2026-12-08 在 Rex 1.0.1 補測）。使用者目前用不到，等需要時再動工。
 
 ## 需求
 
@@ -11,7 +11,12 @@
 ## 為什麼從 herdr 換成 Rex
 
 - herdr 這邊：`herdr worktree create` 一定另開一個 workspace，workspace 清單又是平的不能分組，所以本來就不用它的原生 worktree 指令（2026-11-15 實測，herdr 0.9.4）。所以設計裡沒有任何一步非用 herdr 不可。
-- Rex 這邊：Claude Code 原生會回報 Rex 的 Program Status（OSC 7501），Rex 直接知道 agent 在做事、做完了、還是在等人。「主管不輪詢」需要的正是這個。
+- 兩邊都有 agent 狀態（herdr 也有 `idle / working / blocked / done / unknown`，還有 `herdr agent wait --until`），差在來源。herdr 是自己從畫面偵測：2026-12-08 herdr 裡有 5 個 Claude 在跑，`herdr agent list` 只認得 4 個。Rex 是 Claude Code 自己回報 Program Status（OSC 7501）。「主管不輪詢」靠的是使用者沒在看的那個分頁狀態要準，所以選 Rex。
+- Rex 比 herdr 差的地方：session 只有 label，不帶 repo 路徑；沒有具名 agent；Rex 的 session 清單和 herdr 的 workspace 清單一樣是平的。
+
+## 使用者的日常環境
+
+2026-12-08 的實況：日常工作全在 herdr（9 個 workspace），herdr 本身跑在唯一一個 Rex session 裡，herdr-discord 由 launchd 常駐並依賴 herdr。本設計不要求搬家：主管留在 herdr，只有單子開成 Rex 的其他 session。
 
 ## 已確認的事實
 
@@ -22,7 +27,8 @@
 - **跨 session 操作時，每個指令都要帶 `-s <session>`**：就算 `-b` 給的是完整 block ID，沒帶 `-s` 一樣報 `not found`。
 - 收單順序不影響結果：先刪 worktree，留在那個目錄的 shell 照樣能跑 `pwd`、`ls`，之後分頁也照常關得掉。
 - Claude Code 第一次進到 worktree 會問「信任這個資料夾嗎」，那時 Rex 顯示 `blocked`。照它的說明，同意一次就信任整個 repo，所以主資料夾信任過的專案應該不會再問（未拿真專案驗證）。
-- 主管必須直接跑在 Rex 分頁裡（有 `REX_BLOCK`）。如果疊成 Rex 裡面跑 herdr、herdr 裡面再跑 Claude，Rex 讀不到狀態，紀錄是空的。
+- 實作者必須直接跑在 Rex 分頁裡。如果疊成 Rex 裡面跑 herdr、herdr 裡面再跑 Claude，Rex 讀不到狀態，紀錄是空的。主管沒有這個限制：它只下 `rex` 指令，2026-12-08 從疊在 herdr 裡的 session 實測開 session、開分頁、關 session 都成功（那個 herdr 是從 Rex 裡啟動的；從 Rex 外啟動的 herdr 沒測過）。
+- Rex server 重啟（例如升版）會結束所有直接開在 Rex 的分頁；跑在 herdr 裡的不受影響，因為 herdr 的後端自己常駐（2026-12-08 從 preview.25 升 1.0.1 時實測）。升版要用 App 的「Restart Server」，`rex server stop` 之後起來的不保證是新版。
 - Rex 沒有具名 agent，單子靠「session label + tab label」來找。slug 還是只用小寫英數，因為分支名和路徑都會用到它；tab 名稱可以用中文。
 - `rex window new` 沒加 `--keep-open` 的話，agent 結束，分頁也跟著關掉。實作者的分頁不加這個參數（裡面的 agent 結束了也不用留著）。
 
@@ -116,10 +122,11 @@ dotclaude/
 | 測試碰到真的 Rex | 測試用假的 `rex` 放在 PATH 最前面 |
 | Rex 還在 preview，CLI 可能改 | 改了會讓 `ticket.sh` 直接報錯，不會悄悄弄壞資料；壞了再跟著改 |
 | 跨 session 忘了帶 `-s`，報 `not found` | `ticket.sh` 的每個 rex 呼叫統一帶 `-s`；fake rex 遇到沒帶 `-s` 就失敗，讓測試擋住 |
+| Rex server 重啟，進行中的單子分頁全斷 | 分支和 worktree 還在；重開分頁後照實作者模式的「先看 `git log` 和 `git status` 再接著做」 |
 
 ## 動工前要再確認
 
-- 上面的實測是在 server `0.1.0-preview.25` 上跑的；App 已內建 `1.0.1`，切過去以後要重跑一次。也看看 1.0.1 用 `-b` 給完整 ID 時還要不要強制帶 `-s`。1.0.1 新增 `--env NAME=VALUE`，可以拿來把單號帶進實作者的分頁。
+- 「已確認的事實」大部分是在 server `0.1.0-preview.25` 上測的。2026-12-08 升到 `1.0.1` 後只重測了三項：跨 session 用 `-b` 給完整 ID 仍然要帶 `-s`；`--env NAME=VALUE` 可以把單號帶進分頁；中文分頁名可用。起 Claude 的那幾項（收到 prompt、狀態流轉、`--keep-open`）還沒在 1.0.1 重跑。
 - macOS 通知有沒有真的跳出來，使用者還沒確認。
 - 工具權限詢問造成的 `blocked`（不是信任資料夾那一種）還沒實測。
 - 用真專案的 worktree 確認一次：主資料夾信任過以後，不會再跳信任詢問。

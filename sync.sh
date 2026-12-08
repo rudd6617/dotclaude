@@ -47,7 +47,7 @@ write() { # path, content
 }
 
 PROJECT_CLAUDE='@../AGENTS.md'
-HOOK_NAMES=(inject-memory.sh check-reply.py)
+HOOK_NAMES=(inject-memory.sh check-reply.py guard-bash.py)
 LEGACY_DOCS=(docs/ADR-FORMAT.md docs/MAINTENANCE.md)
 SEED=(.claude/Wiki.md .claude/Learning.md .claude/Verify.md docs/adr/README.md)
 CONTEXT_HEAD='## Project Context'
@@ -101,12 +101,13 @@ register_hooks() {
 import json, os, sys
 path, hooks_dir = sys.argv[1], sys.argv[2]
 data = json.load(open(path)) if os.path.exists(path) else {}
-wanted = {
-    "SessionStart": f"bash '{hooks_dir}/inject-memory.sh'",
-    "Stop": f"python3 '{hooks_dir}/check-reply.py'",
-}
+wanted = [
+    ("SessionStart", "", f"bash '{hooks_dir}/inject-memory.sh'"),
+    ("Stop", "", f"python3 '{hooks_dir}/check-reply.py'"),
+    ("PreToolUse", "Bash", f"python3 '{hooks_dir}/guard-bash.py'"),
+]
 changed = False
-for event, command in wanted.items():
+for event, matcher, command in wanted:
     groups = data.setdefault("hooks", {}).setdefault(event, [])
     name = os.path.basename(command.split("'")[1])
     present = [h for g in groups for h in g.get("hooks", []) if name in h.get("command", "")]
@@ -116,7 +117,7 @@ for event, command in wanted.items():
     for g in groups:
         g["hooks"] = [h for h in g.get("hooks", []) if name not in h.get("command", "")]
     groups[:] = [g for g in groups if g["hooks"]]
-    groups.append({"matcher": "", "hooks": [{"type": "command", "command": command, "timeout": 10}]})
+    groups.append({"matcher": matcher, "hooks": [{"type": "command", "command": command, "timeout": 10}]})
     changed = True
     print(f"  hook   {event} {name}")
 if changed:

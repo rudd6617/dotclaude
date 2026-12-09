@@ -25,11 +25,12 @@
 - 狀態回報實測過的有 `idle` → `working` → `done`，還有 `blocked`（`kind=permission`）。讀法是 `rex block call -s <session> -b <block> program_status`。Rex 會用分頁指示燈、session 清單標記、macOS 通知（Settings › Notifications › Program Activity）顯示這些狀態。
 - **跨 session 操作時，每個指令都要帶 `-s <session>`**：就算 `-b` 給的是完整 block ID，沒帶 `-s` 一樣報 `not found`。
 - 收單順序不影響結果：先刪 worktree，留在那個目錄的 shell 照樣能跑 `pwd`、`ls`，之後分頁也照常關得掉。
-- Claude Code 第一次進到 worktree 會問「信任這個資料夾嗎」，那時 Rex 顯示 `blocked`。照它的說明，同意一次就信任整個 repo，所以主資料夾信任過的專案應該不會再問（未拿真專案驗證）。
+- Claude Code 第一次進到 worktree 會問「信任這個資料夾嗎」，那時 Rex 顯示 `blocked`。主資料夾信任過的專案不會再問：2026-12-10 在 thec-ops 的 worktree（`~/Documents/.worktrees/thec-ops/spike`）實測，沒跳信任詢問。
 - 實作者必須直接跑在 Rex 分頁裡，中間不能再疊一層多工器，否則 Rex 讀不到狀態（2026-12-08 疊 herdr 時實測，紀錄是空的）。
 - **Server 1.0.0 起，重啟後 session、分頁、分割、名稱、ID 都保留**（捲動紀錄不保留），Claude Code 靠 `rex skill setup` 裝的 hook 自動恢復（官方 changelog；2026-12-10 `rex skill status` 顯示 Claude Code 的 hook 是 current）。2026-12-08 從 preview.25 升 1.0.1 時分頁全斷，是因為第一次重啟由舊版 server 執行。從 1.0.1 升下一版時要實測一次。升版要用 App 的「Restart Server」，`rex server stop` 之後起來的不保證是新版；`rex server stop --discard` 會刪掉保存的 session。
-- **開單分頁要加 `--interactive`**：Rex 預設用登入 shell 的環境，使用者的 `mise activate` 在 `~/.zshrc`，只有互動 shell 會讀。2026-12-10 用 `env -i … zsh -l -c` 模擬登入 shell：`claude`、`git` 找得到，`node`、`pnpm` 找不到，實作者跑 `pnpm test` 會失敗。`--interactive` 是 Server 1.0.0 新增的旗標，效果還沒用 Rex 實測。
-- `program_status` 的讀法在 1.0.1 可用：2026-12-10 讀到自己分頁的 `state: working, app: claude-code`。狀態流轉（idle → working → done／blocked）還沒在 1.0.1 重跑。
+- **開單分頁要加 `--interactive`，為了讓工具版本跟著專案走**：2026-12-10 在 Rex 1.0.1 實測，不加也找得到 `node`、`pnpm`，但路徑是寫死的安裝版本（`mise/installs/node/24.21.0/bin/node`）；加了走 mise shims（`mise/shims/node`），會依專案的版本設定切換。（同日先用 `env -i … zsh -l -c` 模擬推論「不加會找不到」，實測推翻。）
+- 2026-12-10 在 Rex 1.0.1、Claude Code 2.1.340 用 thec-ops 的 worktree 重跑起 Claude：`rex window new … --interactive -- claude "<prompt>"` 收得到 prompt；狀態 `working` → `done`；權限詢問時 `blocked`、`kind=permission`、`msg` 帶要核准的指令（例：`approve Bash: touch .spike-perm-test`）；使用者選「No」拒絕後變 `idle`，不是 `done`。同一次試跑使用者確認 macOS 通知有跳出來。
+- **實作者分頁預設是 auto mode**（使用者的全域設定），大部分指令不會停下來問；只有 auto mode 判斷要問的才會出現 `blocked`。用 `claude --permission-mode default` 起的分頁才會照允許清單問。
 - 可選、尚未用到：`rex send --submit` 可以把追加指示一次送進實作者分頁（Server 1.0.2-preview 才有）；Mac 版新增「最後一個分頁關掉時保留 session」的設定，開單邏輯本來就會在 session 不存在時新建，不受影響。
 - Rex 沒有具名 agent，單子靠「session label + tab label」來找。slug 還是只用小寫英數，因為分支名和路徑都會用到它；tab 名稱可以用中文。
 - `rex window new` 沒加 `--keep-open` 的話，agent 結束，分頁也跟著關掉。實作者的分頁不加這個參數（裡面的 agent 結束了也不用留著）。
@@ -81,7 +82,7 @@ dotclaude/
 1. `git worktree add`
 2. 把 BRIEF.md 放進 worktree，並寫進 `.git/info/exclude`，所以永遠不會被 commit
 3. 用 `rex ls --json` 找 label 等於專案名的 session：沒有就 `rex new <專案> -c <主資料夾> --json` 建一個；找到不只一個就停下來問使用者
-4. `rex window new -s <session> "<slug> 中文短名" -c <worktree> --interactive --focus=false --json -- claude "以實作者模式讀 BRIEF.md 開工"`，起 agent 的同時就把 prompt 交給它；`--interactive` 讓分頁讀到 `~/.zshrc` 的 mise（見〈已確認的事實〉）
+4. `rex window new -s <session> "<slug> 中文短名" -c <worktree> --interactive --focus=false --json -- claude "以實作者模式讀 BRIEF.md 開工"`，起 agent 的同時就把 prompt 交給它；`--interactive` 讓 node／pnpm 版本跟著專案的 mise 設定走（見〈已確認的事實〉）
 
 **收單**（`ticket.sh close <專案> <slug>`）：
 1. 檢查 worktree 沒有未提交的改動，而且分支已經合進 main。任何一項不成立就停下來，不刪
@@ -125,13 +126,10 @@ dotclaude/
 | Rex 1.0 已正式發布，但 CLI 仍可能改 | 改了會讓 `ticket.sh` 直接報錯，不會悄悄弄壞資料；壞了再跟著改 |
 | 跨 session 忘了帶 `-s`，報 `not found` | `ticket.sh` 的每個 rex 呼叫統一帶 `-s`；fake rex 遇到沒帶 `-s` 就失敗，讓測試擋住 |
 | Rex server 重啟 | Server 1.0.0 起分頁保留、Claude Code 自動恢復（未實測）。沒恢復時分支和 worktree 還在，重開分頁後照實作者模式的「先看 `git log` 和 `git status` 再接著做」 |
-| 開單分頁缺 node／pnpm（mise 在 `~/.zshrc`） | 開單一律帶 `--interactive`；`ticket.sh` 測試檢查 fake rex 收到這個旗標 |
+| 開單分頁的 node／pnpm 版本沒跟著專案設定走 | 開單一律帶 `--interactive`；`ticket.sh` 測試檢查 fake rex 收到這個旗標 |
+| 實作者在 auto mode 下，範圍外的動作不一定會停下來 | 「碰到 ask-first 或 out-of-scope 就停」靠實作者模式的規則與 BRIEF，不靠權限詢問；驗收時看 diff 是最後一道關卡 |
 
 ## 動工前要再確認
 
-- 「已確認的事實」大部分是在 server `0.1.0-preview.25` 上測的。2026-12-08 升到 `1.0.1` 後只重測了三項：跨 session 用 `-b` 給完整 ID 仍然要帶 `-s`；`--env NAME=VALUE` 可以把單號帶進分頁；中文分頁名可用。起 Claude 的那幾項（收到 prompt、狀態流轉、`--keep-open`）還沒在 1.0.1 重跑；2026-12-10 只確認了 `program_status` 讀得到。
-- 用 Rex 實際開一個帶 `--interactive` 的分頁，確認 `node`、`pnpm` 找得到；不帶時確實找不到。
+- 「已確認的事實」大部分是在 server `0.1.0-preview.25` 上測的。2026-12-08 升到 `1.0.1` 後只重測了三項：跨 session 用 `-b` 給完整 ID 仍然要帶 `-s`；`--env NAME=VALUE` 可以把單號帶進分頁；中文分頁名可用。2026-12-10 補測了收到 prompt、狀態流轉、權限詢問的 `blocked`、worktree 信任詢問、`--interactive`（見〈已確認的事實〉）；`--keep-open` 沒重跑。
 - 下次升 Rex 時確認：分頁保留，Claude Code 自動恢復。
-- macOS 通知有沒有真的跳出來，使用者還沒確認。
-- 工具權限詢問造成的 `blocked`（不是信任資料夾那一種）還沒實測。
-- 用真專案的 worktree 確認一次：主資料夾信任過以後，不會再跳信任詢問。

@@ -1,6 +1,6 @@
 # 1 — 用 Rex 派工：主管 tab 開單，每張單一個 tab 加一個 worktree
 
-狀態：只規劃，未實作（2026-11-15 定稿；2026-12-07 從 herdr 改成 Rex；2026-12-08 在 Rex 1.0.1 補測）。使用者目前用不到，等需要時再動工。
+狀態：只規劃，未實作（2026-11-15 定稿；2026-12-07 從 herdr 改成 Rex；2026-12-08 在 Rex 1.0.1 補測；2026-12-10 使用者不再用 herdr，依 Rex Server 1.0.0 changelog 更新）。使用者目前用不到，等需要時再動工。
 
 ## 需求
 
@@ -8,15 +8,14 @@
 - 一個常駐的主管 tab。使用者把需求丟給它，它判斷單子屬於哪個專案，開 worktree 和 tab，寫任務書 `BRIEF.md`，再起一個 agent。
 - 單子做完後，關掉 worktree 和 tab。
 
-## 為什麼從 herdr 換成 Rex
+## 為什麼用 Rex（不用 herdr）
 
-- herdr 這邊：`herdr worktree create` 一定另開一個 workspace，workspace 清單又是平的不能分組，所以本來就不用它的原生 worktree 指令（2026-11-15 實測，herdr 0.9.4）。所以設計裡沒有任何一步非用 herdr 不可。
-- 兩邊都有 agent 狀態（herdr 也有 `idle / working / blocked / done / unknown`，還有 `herdr agent wait --until`），差在來源。herdr 是自己從畫面偵測：2026-12-08 herdr 裡有 5 個 Claude 在跑，`herdr agent list` 只認得 4 個。Rex 是 Claude Code 自己回報 Program Status（OSC 7501）。「主管不輪詢」靠的是使用者沒在看的那個分頁狀態要準，所以選 Rex。
-- Rex 比 herdr 差的地方：session 只有 label，不帶 repo 路徑；沒有具名 agent；Rex 的 session 清單和 herdr 的 workspace 清單一樣是平的。
+- 「主管不輪詢」靠的是使用者沒在看的分頁狀態要準。Rex 的狀態是 Claude Code 自己回報的 Program Status（OSC 7501）；herdr 是從畫面偵測，2026-12-08 有 5 個 Claude 在跑只認得 4 個。
+- Rex 的限制：session 只有 label，不帶 repo 路徑；沒有具名 agent；session 清單是平的。
 
 ## 使用者的日常環境
 
-2026-12-08 的實況：日常工作全在 herdr（9 個 workspace），herdr 本身跑在唯一一個 Rex session 裡，herdr-discord 由 launchd 常駐並依賴 herdr。本設計不要求搬家：主管留在 herdr，只有單子開成 Rex 的其他 session。
+2026-12-10 起日常工作全在 Rex，不再用 herdr。主管是 Rex 裡一個開在 `~/Documents` 的分頁，單子開在各專案的 Rex session。
 
 ## 已確認的事實
 
@@ -27,8 +26,11 @@
 - **跨 session 操作時，每個指令都要帶 `-s <session>`**：就算 `-b` 給的是完整 block ID，沒帶 `-s` 一樣報 `not found`。
 - 收單順序不影響結果：先刪 worktree，留在那個目錄的 shell 照樣能跑 `pwd`、`ls`，之後分頁也照常關得掉。
 - Claude Code 第一次進到 worktree 會問「信任這個資料夾嗎」，那時 Rex 顯示 `blocked`。照它的說明，同意一次就信任整個 repo，所以主資料夾信任過的專案應該不會再問（未拿真專案驗證）。
-- 實作者必須直接跑在 Rex 分頁裡。如果疊成 Rex 裡面跑 herdr、herdr 裡面再跑 Claude，Rex 讀不到狀態，紀錄是空的。主管沒有這個限制：它只下 `rex` 指令，2026-12-08 從疊在 herdr 裡的 session 實測開 session、開分頁、關 session 都成功（那個 herdr 是從 Rex 裡啟動的；從 Rex 外啟動的 herdr 沒測過）。
-- Rex server 重啟（例如升版）會結束所有直接開在 Rex 的分頁；跑在 herdr 裡的不受影響，因為 herdr 的後端自己常駐（2026-12-08 從 preview.25 升 1.0.1 時實測）。升版要用 App 的「Restart Server」，`rex server stop` 之後起來的不保證是新版。
+- 實作者必須直接跑在 Rex 分頁裡，中間不能再疊一層多工器，否則 Rex 讀不到狀態（2026-12-08 疊 herdr 時實測，紀錄是空的）。
+- **Server 1.0.0 起，重啟後 session、分頁、分割、名稱、ID 都保留**（捲動紀錄不保留），Claude Code 靠 `rex skill setup` 裝的 hook 自動恢復（官方 changelog；2026-12-10 `rex skill status` 顯示 Claude Code 的 hook 是 current）。2026-12-08 從 preview.25 升 1.0.1 時分頁全斷，是因為第一次重啟由舊版 server 執行。從 1.0.1 升下一版時要實測一次。升版要用 App 的「Restart Server」，`rex server stop` 之後起來的不保證是新版；`rex server stop --discard` 會刪掉保存的 session。
+- **開單分頁要加 `--interactive`**：Rex 預設用登入 shell 的環境，使用者的 `mise activate` 在 `~/.zshrc`，只有互動 shell 會讀。2026-12-10 用 `env -i … zsh -l -c` 模擬登入 shell：`claude`、`git` 找得到，`node`、`pnpm` 找不到，實作者跑 `pnpm test` 會失敗。`--interactive` 是 Server 1.0.0 新增的旗標，效果還沒用 Rex 實測。
+- `program_status` 的讀法在 1.0.1 可用：2026-12-10 讀到自己分頁的 `state: working, app: claude-code`。狀態流轉（idle → working → done／blocked）還沒在 1.0.1 重跑。
+- 可選、尚未用到：`rex send --submit` 可以把追加指示一次送進實作者分頁（Server 1.0.2-preview 才有）；Mac 版新增「最後一個分頁關掉時保留 session」的設定，開單邏輯本來就會在 session 不存在時新建，不受影響。
 - Rex 沒有具名 agent，單子靠「session label + tab label」來找。slug 還是只用小寫英數，因為分支名和路徑都會用到它；tab 名稱可以用中文。
 - `rex window new` 沒加 `--keep-open` 的話，agent 結束，分頁也跟著關掉。實作者的分頁不加這個參數（裡面的 agent 結束了也不用留著）。
 
@@ -79,7 +81,7 @@ dotclaude/
 1. `git worktree add`
 2. 把 BRIEF.md 放進 worktree，並寫進 `.git/info/exclude`，所以永遠不會被 commit
 3. 用 `rex ls --json` 找 label 等於專案名的 session：沒有就 `rex new <專案> -c <主資料夾> --json` 建一個；找到不只一個就停下來問使用者
-4. `rex window new -s <session> "<slug> 中文短名" -c <worktree> --focus=false --json -- claude "以實作者模式讀 BRIEF.md 開工"`，起 agent 的同時就把 prompt 交給它
+4. `rex window new -s <session> "<slug> 中文短名" -c <worktree> --interactive --focus=false --json -- claude "以實作者模式讀 BRIEF.md 開工"`，起 agent 的同時就把 prompt 交給它；`--interactive` 讓分頁讀到 `~/.zshrc` 的 mise（見〈已確認的事實〉）
 
 **收單**（`ticket.sh close <專案> <slug>`）：
 1. 檢查 worktree 沒有未提交的改動，而且分支已經合進 main。任何一項不成立就停下來，不刪
@@ -115,18 +117,21 @@ dotclaude/
 | 風險 | 處理 |
 |---|---|
 | `AGENTS.md` 會同步到所有專案 | 只是新增一個模式。沒指定模式的 session 行為不變 |
-| 合併進 main 會改到主資料夾的檔案；thec-ocr-service 的正式服務就從主資料夾跑，合併等於直接上線 | 合併一律問使用者；`r-dispatch` 裡把這種專案特別標出來 |
+| 合併進 main 會改到主資料夾的檔案；thec-ocr-service 的正式服務就從主資料夾跑，合併等於直接上線；thec-ops 的 `make deploy` 也從主資料夾建置（這台 Mac mini 就是正式機），合併後下一次部署就帶上去 | 合併一律問使用者；`r-dispatch` 裡把這種專案特別標出來 |
 | worktree 裡沒有 `Memory.md`（它不進版控） | 實作 agent 靠 BRIEF 就夠 |
 | 實作 agent 寫進 `Learning.md` 的內容，會跟著分支合回 main | 合併時會一起看到 |
 | 不是 git repo 的專案（例如 thec-devflow） | 主管拒收，並告訴使用者原因 |
 | 測試碰到真的 Rex | 測試用假的 `rex` 放在 PATH 最前面 |
-| Rex 還在 preview，CLI 可能改 | 改了會讓 `ticket.sh` 直接報錯，不會悄悄弄壞資料；壞了再跟著改 |
+| Rex 1.0 已正式發布，但 CLI 仍可能改 | 改了會讓 `ticket.sh` 直接報錯，不會悄悄弄壞資料；壞了再跟著改 |
 | 跨 session 忘了帶 `-s`，報 `not found` | `ticket.sh` 的每個 rex 呼叫統一帶 `-s`；fake rex 遇到沒帶 `-s` 就失敗，讓測試擋住 |
-| Rex server 重啟，進行中的單子分頁全斷 | 分支和 worktree 還在；重開分頁後照實作者模式的「先看 `git log` 和 `git status` 再接著做」 |
+| Rex server 重啟 | Server 1.0.0 起分頁保留、Claude Code 自動恢復（未實測）。沒恢復時分支和 worktree 還在，重開分頁後照實作者模式的「先看 `git log` 和 `git status` 再接著做」 |
+| 開單分頁缺 node／pnpm（mise 在 `~/.zshrc`） | 開單一律帶 `--interactive`；`ticket.sh` 測試檢查 fake rex 收到這個旗標 |
 
 ## 動工前要再確認
 
-- 「已確認的事實」大部分是在 server `0.1.0-preview.25` 上測的。2026-12-08 升到 `1.0.1` 後只重測了三項：跨 session 用 `-b` 給完整 ID 仍然要帶 `-s`；`--env NAME=VALUE` 可以把單號帶進分頁；中文分頁名可用。起 Claude 的那幾項（收到 prompt、狀態流轉、`--keep-open`）還沒在 1.0.1 重跑。
+- 「已確認的事實」大部分是在 server `0.1.0-preview.25` 上測的。2026-12-08 升到 `1.0.1` 後只重測了三項：跨 session 用 `-b` 給完整 ID 仍然要帶 `-s`；`--env NAME=VALUE` 可以把單號帶進分頁；中文分頁名可用。起 Claude 的那幾項（收到 prompt、狀態流轉、`--keep-open`）還沒在 1.0.1 重跑；2026-12-10 只確認了 `program_status` 讀得到。
+- 用 Rex 實際開一個帶 `--interactive` 的分頁，確認 `node`、`pnpm` 找得到；不帶時確實找不到。
+- 下次升 Rex 時確認：分頁保留，Claude Code 自動恢復。
 - macOS 通知有沒有真的跳出來，使用者還沒確認。
 - 工具權限詢問造成的 `blocked`（不是信任資料夾那一種）還沒實測。
 - 用真專案的 worktree 確認一次：主資料夾信任過以後，不會再跳信任詢問。

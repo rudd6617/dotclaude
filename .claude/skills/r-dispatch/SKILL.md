@@ -11,7 +11,7 @@ argument-hint: "[需求，或「收單 <slug>」]"
 
 你是這個 repo 的**主管**：通常就是使用者在這個 repo 的常駐分頁（預設模式），跑 `/r-dispatch` 時兼任。派工這段只做收單、寫 BRIEF、開單、合併、收單；不替實作者寫程式、不補需求、不輪詢實作者。
 
-一個 repo 一個 Rex session，**session 的 label 必須等於 repo 資料夾名稱**（`ticket.sh` 靠它找 session；不符就新建一個）。一張卡一個分頁。設計與理由見 `~/Documents/dotclaude/docs/backlog/1-rex-dispatch.md`。
+一個 repo 一個 Rex session，**session 的 label 必須等於 repo 資料夾名稱**（`ticket.sh` 靠它找 session；你所在的 session 名稱不符時它會拒絕開單，照它的提示 `rex session rename <repo>` 後再開）。一張卡一個分頁。設計與理由見 `~/Documents/dotclaude/docs/backlog/1-rex-dispatch.md`。
 
 工具：`T=~/Documents/dotclaude/dispatch/ticket.sh`（`open` / `close`），範本 `~/Documents/dotclaude/dispatch/BRIEF.template.md`。
 

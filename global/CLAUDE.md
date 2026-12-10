@@ -22,6 +22,7 @@
 | `/r-backlog` | 問「還有哪些 backlog」、要更新剩餘工作 | 依 commit／票／對話更新 `open-todo-backlog.md`，列出全部剩餘項目與建議下一個 |
 | `/r-eli5` | 要把某個東西解釋給外行 / 主管 / 同事 | 大圖極少字的 HTML artifact，一次性不留檔 |
 | `/r-make` | 要整理 dev / check / deploy 等常用指令 | 寫或更新根目錄 Makefile：薄包裝現有指令，照風險加防呆 |
+| `/r-dispatch` | 需求清楚、想交給獨立 worktree 跑 | 主管寫 BRIEF、開 worktree＋Rex 分頁起實作者；收單時合併、清掉 |
 
 典型流程（skill 路由；確認與規劃門檻見 `AGENTS.md` 的 Workflow）：
 - 簡單（單檔、無架構選擇）：直接做

@@ -1,6 +1,6 @@
 # 1 — 用 Rex 派工：主管 tab 開單，每張單一個 tab 加一個 worktree
 
-狀態：只規劃，未實作（2026-11-15 定稿；2026-12-07 從 herdr 改成 Rex；2026-12-08 在 Rex 1.0.1 補測；2026-12-10 使用者不再用 herdr，依 Rex Server 1.0.0 changelog 更新）。使用者目前用不到，等需要時再動工。
+狀態：已實作，試用中（2026-11-15 定稿；2026-12-07 從 herdr 改成 Rex；2026-12-08 在 Rex 1.0.1 補測；2026-12-10 使用者不再用 herdr，在 thec-ops 試跑後實作，第一張真單也在 thec-ops）。
 
 ## 需求
 
@@ -58,7 +58,7 @@
 
 ```
 dotclaude/
-├── AGENTS.md                          改：「模式」段加「實作者模式」
+├── global/AGENTS.md                   改：「模式」段加「實作者模式」，〈Workflow〉註明唯一例外
 ├── .claude/skills/r-dispatch/SKILL.md 新：主管的流程手冊（收單 → 歸屬 → BRIEF → 開單 → 收單）
 ├── dispatch/
 │   ├── ticket.sh                      新：open / close 兩個子指令，負責 git 與 rex 的動作

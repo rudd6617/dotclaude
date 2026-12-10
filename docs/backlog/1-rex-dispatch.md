@@ -34,6 +34,17 @@
 - 可選、尚未用到：`rex send --submit` 可以把追加指示一次送進實作者分頁（Server 1.0.2-preview 才有）；Mac 版新增「最後一個分頁關掉時保留 session」的設定，開單邏輯本來就會在 session 不存在時新建，不受影響。
 - Rex 沒有具名 agent，單子靠「session label + tab label」來找。slug 還是只用小寫英數，因為分支名和路徑都會用到它；tab 名稱可以用中文。
 - `rex window new` 沒加 `--keep-open` 的話，agent 結束，分頁也跟著關掉。實作者的分頁不加這個參數（裡面的 agent 結束了也不用留著）。
+- `window new NAME` 給的 label 不會被程式改掉：2026-12-10 在 Rex 1.0.1 讓分頁裡的程式送 OSC 0 改標題，`rex window ls` 的 label 不變。`ticket.sh close` 靠 label 找分頁，靠的就是這點。
+
+## 試用紀錄
+
+**#1 thec-ops `deploy-behind-guard`（2026-12-10）**：`make deploy` 在本機 main 落後 origin/main 時停下。開單 → 實作者一個 commit（`43908b45`：`Makefile` 加 `guard-behind`、`scripts/test-deploy-behind-guard.sh`）回報 `ready` → 主管重跑測試（新版 4 項全綠；拿 main 的 Makefile 跑，新的 2 項變紅）、查 worktree 沒有 `checked-tree` → `--ff-only` 合併 → `ticket.sh close` → push、CI 綠。只改 Makefile，不用部署。
+
+學到的，已改進 `r-dispatch`：
+- 單子來自 backlog 時沒有真的「使用者原話」，改成貼使用者叫你派工的那句，backlog 條目另段標出處。
+- 主管寫的驗證指令差點有副作用：原本寫 `make -n deploy`，GNU make 在 `-n` 下仍執行含 `$(MAKE)` 的行，會寫下假的「check 已通過」。驗證指令要逐條確認不碰正式環境。
+- 收單時主管自己重跑驗證、拿 base 版本確認測試會紅，不只信回報；有痕跡可查的禁止動作就查。
+- 實作者在分頁實際跑過哪些指令，主管看不到，只能靠間接痕跡；這是 auto mode 下仍存在的盲點。
 
 ## 和 Matt Pocock 做法的差異
 

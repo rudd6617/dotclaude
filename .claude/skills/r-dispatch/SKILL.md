@@ -19,9 +19,9 @@ argument-hint: "[需求，或「收單 <slug>」]"
 2. **判斷專案。** 候選是 `~/Documents` 底下兩層內、有 `AGENTS.md` 的 git repo；讀各自的 `## Project Context`。對不上或有兩個以上候選就問使用者，不猜。不是 git repo 就拒收並說明原因。
 3. **需求模糊就不派。** 驗收條件講不出來、或有多種解讀，先照 `/r-grill` 一輪問完；問不清楚就建議使用者在專案分頁自己做，不開單。
 4. **寫 BRIEF。** 複製範本，填八段：
-   - 「使用者原話」一字不改。
+   - 「使用者原話」一字不改。單子來自 backlog、使用者沒描述需求時，貼使用者這次叫你派工的那句話，backlog 條目另起一段標明出處，不把它當成原話。
    - 驗收條件、範圍、範圍外、要先問的事，**只寫使用者親口確認過的**。不自己加需求、實作步驟或檢查清單。
-   - 驗證指令從該專案 `.claude/Wiki.md` 的 Commands 段挑，不憑印象寫。
+   - 驗證指令從該專案 `.claude/Wiki.md` 的 Commands 段挑，不憑印象寫。每條都要確認不會碰正式環境或留下副作用（例：thec-ops 的 `make -n deploy` 會寫下假的「check 已通過」）；這台機器是正式機的專案，把部署與 `docker compose` 指令列進「範圍外」。
    - 寫到 scratchpad，把全文給使用者看，等使用者確認。
 5. **定 slug 和短名。** slug 只用小寫英數和 `-`（會變成分支 `t/<slug>` 和資料夾名）；短名可以用中文。
 6. **開單。** `"$T" open <專案資料夾> <slug> <BRIEF 檔> <短名>`。把它印出的 worktree、分支、分頁回報給使用者。
@@ -32,6 +32,9 @@ argument-hint: "[需求，或「收單 <slug>」]"
 使用者說「收單 <slug>」或「<slug> 好了」時：
 
 1. **看成果。** `git -C <專案> log --oneline main..t/<slug>` 和 `git -C <專案> diff --stat main...t/<slug>`。實作者的回報在它自己的分頁，請使用者看那裡，不去 capture。
+   - 改動檔案有沒有超出 BRIEF 的範圍。
+   - 驗證指令主管自己在 worktree 重跑一次，不只信回報。驗收條件要求「改之前是紅的」時，把新測試拿去跑 main 的版本，確認真的會紅。
+   - 找得到禁止動作留下的痕跡就查（例：thec-ops worktree 的 `git rev-parse --git-path checked-tree` 存在，代表有人跑過 `check`）。
 2. **問要不要合併。** 一句話：合併 `t/<slug>` 進 main 嗎？列出 commit 數與改動檔案數。
 3. **合併前檢查主資料夾。** `git -C <專案> branch --show-current` 必須是 `main`。`git -C <專案> status --short` 有別人的改動時，說出來再問一次。
 4. **合併。** `git -C <專案> merge --ff-only t/<slug>`。失敗代表 main 往前走了：請使用者在實作者分頁要它 `git rebase main` 後重回報，不自己改別人的分支。

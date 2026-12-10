@@ -45,6 +45,17 @@ find_session() {
   printf '%s' "$ids"
 }
 
+# Inside Rex, the supervisor's own session must be the repo's session, or the
+# ticket tab would open somewhere the user is not looking.
+need_own_session() {
+  local self label
+  [ -n "${REX_BLOCK:-}" ] || return 0
+  self=$(rex whoami --json | jq -r '.session_id // empty')
+  [ -n "$self" ] || return 0
+  label=$(rex ls --json | jq -r --arg s "$self" '.sessions[] | select(.session_id == $s) | .label')
+  [ "$label" = "$1" ] || die "you are in Rex session '$label', but tickets for this repo go to a session labelled '$1'. Run: rex session rename $1   (or dispatch from the '$1' session)"
+}
+
 cmd_open() {
   [ $# -ge 3 ] && [ $# -le 4 ] || usage
   local proj slug brief title name wt branch session exclude out
@@ -58,6 +69,7 @@ cmd_open() {
   ! git -C "$proj" show-ref --verify --quiet "refs/heads/$branch" || die "branch already exists: $branch"
   git -C "$proj" show-ref --verify --quiet "refs/heads/$BASE" || die "no $BASE branch in $proj"
 
+  need_own_session "$name"
   session="$(find_session "$name")"
 
   mkdir -p "$WT_ROOT/$name"
@@ -70,6 +82,7 @@ cmd_open() {
   if [ -z "$session" ]; then
     session=$(rex new "$name" -c "$proj" --json | jq -er '.session_id') \
       || die "worktree $wt is ready, but creating the Rex session failed"
+    echo "created Rex session $name ($session)"
   fi
 
   out=$(rex window new -s "$session" "$slug${title:+ $title}" -c "$wt" --interactive \
@@ -101,12 +114,11 @@ $dirty"
     || die "$branch is not merged into $BASE, nothing removed"
 
   session="$(find_session "$name")"
-  if [ -n "$session" ]; then
-    for win in $(rex window ls -s "$session" --json \
-        | jq -r --arg s "$slug" '.windows[] | select(.label == $s or (.label | startswith($s + " "))) | .window_id'); do
-      rex window close -s "$session" "$win"
-    done
-  fi
+  [ -n "$session" ] || die "no Rex session labelled '$name', so the ticket tab cannot be found; nothing removed. Rename the session back, or close the tab by hand and run: git -C $proj worktree remove $wt && git -C $proj branch -d $branch"
+  for win in $(rex window ls -s "$session" --json \
+      | jq -r --arg s "$slug" '.windows[] | select(.label == $s or (.label | startswith($s + " "))) | .window_id'); do
+    rex window close -s "$session" "$win"
+  done
 
   git -C "$proj" worktree remove "$wt"
   git -C "$proj" branch -q -d "$branch"

@@ -5,7 +5,7 @@
 ## 需求
 
 - 一個專案一個 Rex session，一張單一個 tab（Rex CLI 叫 window）。
-- 一個常駐的主管 tab。使用者把需求丟給它，它判斷單子屬於哪個專案，開 worktree 和 tab，寫任務書 `BRIEF.md`，再起一個 agent。
+- 每個專案的 session 裡，使用者的常駐分頁兼任主管（2026-12-10 改，原本是一個開在 `~/Documents` 的中央主管）。使用者把需求丟給它，它寫任務書 `BRIEF.md`、開 worktree 和 tab，再起一個 agent。
 - 單子做完後，關掉 worktree 和 tab。
 
 ## 為什麼用 Rex（不用 herdr）
@@ -15,7 +15,9 @@
 
 ## 使用者的日常環境
 
-2026-12-10 起日常工作全在 Rex，不再用 herdr。主管是 Rex 裡一個開在 `~/Documents` 的分頁，單子開在各專案的 Rex session。
+2026-12-10 起日常工作全在 Rex，不再用 herdr。一個 repo 一個 Rex session（label 等於 repo 資料夾名稱），裡面是使用者的常駐分頁（兼任主管）加上每張單一個分頁。
+
+不用中央主管的理由：主管開在 repo 裡才會自動載入那個專案的 Memory、Learning、Wiki（第一張單差點寫出 thec-ops 的 `make -n deploy` 陷阱）；不必每次判斷歸屬；context 只有一個專案。代價是看不到跨 repo 全貌，那由 backlog「等誰」彙整補。合併會改主資料夾，常駐分頁正在主資料夾改東西時，合併前要先讓它停下或 commit。
 
 ## 已確認的事實
 
@@ -77,7 +79,7 @@ dotclaude/
 └── tests/ticket.test.sh               新：用暫存 repo 加假的 rex 測 open / close
 ```
 
-主管 tab 開在 `~/Documents`，這樣看得到所有專案。
+主管就是各 repo session 裡使用者的常駐分頁，不另開。
 
 ## 數據結構
 
@@ -85,7 +87,7 @@ dotclaude/
 
 | 問題 | 答案從哪裡來 |
 |---|---|
-| 有哪些專案 | `~/Documents/*` 裡有 `AGENTS.md` 的 git repo；主管讀各自的 Project Context 判斷歸屬 |
+| 單子屬於哪個專案 | 主管所在的 repo（`git rev-parse --show-toplevel`）；別的 repo 的需求到那個 repo 的 session 派 |
 | 某張單在哪 | label 等於專案名的 session 底下，label 開頭是 `<slug> ` 的 tab（`rex window ls -s <session> --json`） |
 | 某張單的程式碼在哪 | `git worktree list`，路徑 `~/Documents/.worktrees/<專案>/<slug>`，分支 `t/<slug>` |
 

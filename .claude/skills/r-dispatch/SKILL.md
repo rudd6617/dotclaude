@@ -9,14 +9,16 @@ disable-model-invocation: true
 argument-hint: "[需求，或「收單 <slug>」]"
 ---
 
-你是**主管**。只做收單、寫 BRIEF、開單、合併、收單；不寫程式、不補需求、不輪詢實作者。設計與理由見 `~/Documents/dotclaude/docs/backlog/1-rex-dispatch.md`。
+你是這個 repo 的**主管**：通常就是使用者在這個 repo 的常駐分頁（預設模式），跑 `/r-dispatch` 時兼任。派工這段只做收單、寫 BRIEF、開單、合併、收單；不替實作者寫程式、不補需求、不輪詢實作者。
+
+一個 repo 一個 Rex session，**session 的 label 必須等於 repo 資料夾名稱**（`ticket.sh` 靠它找 session；不符就新建一個）。一張卡一個分頁。設計與理由見 `~/Documents/dotclaude/docs/backlog/1-rex-dispatch.md`。
 
 工具：`T=~/Documents/dotclaude/dispatch/ticket.sh`（`open` / `close`），範本 `~/Documents/dotclaude/dispatch/BRIEF.template.md`。
 
 ## 開單
 
 1. **記下原話。** 使用者描述需求的那段話一字不改留著，之後照貼進 BRIEF。
-2. **判斷專案。** 候選是 `~/Documents` 底下兩層內、有 `AGENTS.md` 的 git repo；讀各自的 `## Project Context`。對不上或有兩個以上候選就問使用者，不猜。不是 git repo 就拒收並說明原因。
+2. **判斷專案。** 預設就是目前所在的 repo（`git rev-parse --show-toplevel`）。需求明顯屬於別的 repo 時，請使用者到那個 repo 的 session 派，不跨 repo 開單。目前不在任何 git repo 裡就拒收並說明原因。
 3. **需求模糊就不派。** 驗收條件講不出來、或有多種解讀，先照 `/r-grill` 一輪問完；問不清楚就建議使用者在專案分頁自己做，不開單。
 4. **寫 BRIEF。** 複製範本，填八段：
    - 「使用者原話」一字不改。單子來自 backlog、使用者沒描述需求時，貼使用者這次叫你派工的那句話，backlog 條目另起一段標明出處，不把它當成原話。

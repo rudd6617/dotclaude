@@ -23,7 +23,7 @@ Personal Claude Code template — development principles, custom skills, hooks, 
 └── .claude/
     ├── CLAUDE.md                 # One line `@../AGENTS.md`: pulls in this repo's Project Context
     ├── Wiki.md                   # Long-term knowledge: background, stack, dirs, API, glossary
-    ├── Verify.md                 # Walkthrough playbook: launch, login, isolation, evidence, cleanup
+    ├── Verify.md                 # Walkthrough playbook: launch, doctor, login, isolation, evidence, cleanup
     ├── Memory.md                 # Volatile session state — where to pick up (gitignored in this repo; per-project choice)
     ├── Learning.md               # Accumulated mistakes & lessons (auto-injected)
     ├── settings.local.json       # Local permissions
@@ -67,7 +67,7 @@ Encoded in `AGENTS.md`:
 | `.claude/Memory.md` | Volatile session state — where to pick up | End of session (`/r-handoff`) or progress changes |
 | `.claude/Learning.md` | Recurring failure patterns & lessons | You got corrected, it could happen again, and no structure / check / test can block it (`docs/MAINTENANCE.md` §3) |
 | `.claude/Wiki.md` | Long-term knowledge: background, stack, dirs, API, glossary | Aligning on a term / resolving a new concept |
-| `.claude/Verify.md` | Walkthrough playbook: launch, login, isolation, evidence, cleanup | Before the first UI walkthrough; when a step goes stale |
+| `.claude/Verify.md` | Walkthrough playbook: launch, doctor, login, isolation, evidence, cleanup | Before the first UI walkthrough; when a step goes stale |
 | `docs/adr/NNNN-*.md` | Architecture decisions (why X not Y) | All three ADR conditions hold |
 | `.out-of-scope/*.md` | Rejected proposals (why NOT to do X) | The same proposal could resurface |
 

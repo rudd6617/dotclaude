@@ -26,5 +26,5 @@
 
 ## 派工其他 agent
 
-非 Claude 的 agent 讀不到本檔，但讀得到 `AGENTS.md`。派工時在指令裡點名模式即可，例如「以 `AGENTS.md` 的審查員模式審 X」——`codex exec` / `codex review` 每次都會自動載入專案根的 `AGENTS.md`。
+非 Claude 的 agent 讀不到本檔，只讀得到 `AGENTS.md`（codex 讀的是 `~/.codex/AGENTS.md`）。派工時在指令裡點名模式，例如「以審查員模式審 X」。
 

@@ -5,7 +5,7 @@ description: |
   repo, write BRIEF.md, open a git worktree plus a Rex tab running an
   implementer, and later merge and close it. Use when the user says "派工",
   "開單", "dispatch", "收單", or asks to hand a task to its own worktree/tab.
-disable-model-invocation: true
+  Only on an explicit request; never start a dispatch on your own initiative.
 argument-hint: "[需求，或「收單 <slug>」]"
 ---
 

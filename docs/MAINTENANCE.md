@@ -74,6 +74,7 @@ dotclaude 固定 clone 在 `~/Documents/dotclaude`（家規裡的引用都寫死
 | 開場讀 `Memory.md`、`Learning.md` | SessionStart hook `inject-memory.sh` 自動注入 |
 | `Learning.md` 過量要收斂（§4 門檻） | `inject-memory.sh`：注入達 9,000 字元時 `Learning.md` 只注入標題、`Memory.md` 照常完整，並通知使用者；條數或行數超過門檻時提醒 agent |
 | `AGENTS.md` 專案級預設：註解只留五種 | `/r-review` 標準軸 subagent 抽查（要手動觸發，不是機器擋；專案有 lint 時改成 lint 規則） |
+| `AGENTS.md` Workflow：正式資料夾每次變更前確認 | `inject-memory.sh`：專案有 `.claude/production-folder` 時把警告放在注入內容第一行。這個檔不進版控（加進 `.git/info/exclude`）：它描述的是這台機器上的這個資料夾，worktree 與別台機器的 clone 不該帶著它。內容一行，寫明什麼東西從這裡執行 |
 | 其餘 `AGENTS.md` 原則 | 無——需要判斷；被再犯時照上面規則升級 |
 
 判斷「會不會在別的 repo 再犯」：教訓裡若不含任何專案專名（檔名、業務詞）仍然成立 → 跨專案。

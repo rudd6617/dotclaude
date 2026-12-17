@@ -70,4 +70,20 @@ grep -q '改用 make clean。' <<<"$out" && grep -q '接著做 X。' <<<"$out"; 
 python3 -c 'import sys,json; sys.exit(1 if "systemMessage" in json.load(sys.stdin) else 0)' <<<"$raw"
 check "in-budget sends no user message" $?
 
+# 6. A production-folder marker reaches the model first, even with no Memory or Learning
+p=$(new_project)
+printf '存檔即上正式站：app/static\n' > "$p/.claude/production-folder"
+out=$(run_hook "$p" | context_of 2>/dev/null)
+head -1 <<<"$out" | grep -q '^\[production\]'; check "production marker injected without memory" $?
+grep -q '存檔即上正式站：app/static' <<<"$out"; check "production marker carries its reason" $?
+printf '## 下次入口\n接著做 X。\n' > "$p/.claude/Memory.md"
+out=$(run_hook "$p" | context_of 2>/dev/null)
+head -1 <<<"$out" | grep -q '^\[production\]' && grep -q '接著做 X。' <<<"$out"; check "production marker comes before memory" $?
+
+# 7. No marker, no production line
+p=$(new_project)
+printf '## 下次入口\n接著做 X。\n' > "$p/.claude/Memory.md"
+out=$(run_hook "$p" | context_of 2>/dev/null)
+! grep -q '\[production\]' <<<"$out"; check "no marker means no production line" $?
+
 [ "$FAILS" -eq 0 ] && echo "all passed" || { echo "$FAILS failed"; exit 1; }

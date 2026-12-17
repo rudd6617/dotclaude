@@ -2,11 +2,14 @@
 # SessionStart hook: inject project memory (Learning + Memory) into Claude's context.
 # Strips HTML comment blocks (template instructions) and skips a file that has no
 # real content (only headings / （尚無…） placeholders).
+# A .claude/production-folder file (untracked: a fact about this checkout, not the repo)
+# puts a production warning first.
 # Memory is injected whole; Learning falls back to titles when the two together pass
 # the character threshold. Also nudges a convergence pass.
 CLAUDE_DIR="$CLAUDE_PROJECT_DIR/.claude"
 LEARNING="$CLAUDE_DIR/Learning.md"
 MEMORY="$CLAUDE_DIR/Memory.md"
+PRODUCTION="$CLAUDE_DIR/production-folder"
 
 # Convergence threshold: entries (## headings), total lines, or injected characters.
 # Claude Code replaces context over 10,000 chars with a file path and a 2,000-char
@@ -63,7 +66,13 @@ $stripped
   fi
 fi
 
-[ -z "$MEMORY_BLOCK$LEARNING_FULL" ] && exit 0
+PRODUCTION_LINE=""
+if [ -s "$PRODUCTION" ]; then
+  PRODUCTION_LINE="[production] 這個資料夾直接執行正式服務，改檔等於上線：$(tr '\n' ' ' < "$PRODUCTION")。照 AGENTS.md〈Workflow〉：每次變更前確認，commit 前再確認一次。
+"
+fi
+
+[ -z "$PRODUCTION_LINE$MEMORY_BLOCK$LEARNING_FULL" ] && exit 0
 
 LEARNING_BLOCK="$LEARNING_FULL"
 chars=$(count_chars "$MEMORY_BLOCK$LEARNING_FULL")
@@ -77,7 +86,7 @@ fi
 
 # Memory goes before Learning: if the total still passes Claude Code's cut, the
 # 2,000-char preview holds the handoff.
-CONTENT="$NUDGE$MEMORY_BLOCK$LEARNING_BLOCK"
+CONTENT="$PRODUCTION_LINE$NUDGE$MEMORY_BLOCK$LEARNING_BLOCK"
 
 # SessionStart: additionalContext reaches the model; systemMessage only reaches the user.
 printf '%s' "$CONTENT" | USER_MESSAGE="$USER_MESSAGE" python3 -c 'import os,sys,json

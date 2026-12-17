@@ -82,7 +82,7 @@ So the rules split by **audience, not by tool**:
 
 Both are user-level, so one edit here reaches every project with no sync. The project's own description stays in the project: root `AGENTS.md` (read by Codex directly, by Claude through the project's one-line `.claude/CLAUDE.md`).
 
-Roles are **not** baked into either file. `AGENTS.md` carries a short **Modes** section instead — *default mode* (serving the user directly: read Memory/Learning, confirm before changing code) and *reviewer mode* (dispatched to audit code: read none of that, no edits, no commits). The dispatcher names the mode in its prompt, e.g. *"review X in reviewer mode per AGENTS.md"*. `codex exec` and `codex review` auto-load `~/.codex/AGENTS.md` and the project's root `AGENTS.md` on every call, so nothing else has to be wired up. Add a mode by adding a short subsection — not a new directory.
+Roles are **not** baked into either file. `AGENTS.md` carries a short **Modes** section instead — *default mode* (serving the user directly: read Memory/Learning, confirm goal and scope once before starting) and *reviewer mode* (dispatched to audit code: read none of that, no edits, no commits). The dispatcher names the mode in its prompt, e.g. *"review X in reviewer mode per AGENTS.md"*. `codex exec` and `codex review` auto-load `~/.codex/AGENTS.md` and the project's root `AGENTS.md` on every call, so nothing else has to be wired up. Add a mode by adding a short subsection — not a new directory.
 
 ## Custom Skills
 

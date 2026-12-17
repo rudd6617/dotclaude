@@ -3,7 +3,7 @@
 # their own files.
 #
 # Global (every run): ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md link to
-# global/; template skills link into ~/.claude/skills; the hooks are registered
+# global/; template skills and mods link into ~/.claude/skills; the hooks are registered
 # in ~/.claude/settings.json and run straight from this repo. Nothing rule-like
 # is copied into projects, so editing dotclaude takes effect everywhere at once.
 #
@@ -139,18 +139,18 @@ install_global() {
   link "$SRC/global/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
   link "$SRC/global/AGENTS.md" "$HOME/.codex/AGENTS.md"
   register_hooks
-  echo "skills (linked into ~/.claude/skills):"
-  local skills_dir="$HOME/.claude/skills" name l
+  echo "skills and mods (linked into ~/.claude/skills):"
+  local skills_dir="$HOME/.claude/skills" src name l
   run mkdir -p "$skills_dir"
-  for name in $(template_skills); do
-    l="$skills_dir/$name"
+  for src in "$SRC"/.claude/skills/*/ "$SRC"/mods/*/; do
+    src="${src%/}"; name="$(basename "$src")"; l="$skills_dir/$name"
     if [ -e "$l" ] && [ ! -L "$l" ]; then echo "  skip   $l (not a link; left alone)"; continue; fi
-    run ln -sfn "$SRC/.claude/skills/$name" "$l"
+    run ln -sfn "$src" "$l"
     echo "  link   $name"
   done
   for l in "$skills_dir"/*; do
     [ -L "$l" ] && [ ! -e "$l" ] || continue
-    case "$(readlink "$l")" in "$SRC/.claude/skills/"*) ;; *) continue ;; esac
+    case "$(readlink "$l")" in "$SRC/.claude/skills/"*|"$SRC/mods/"*) ;; *) continue ;; esac
     run rm "$l"
     echo "  unlink $(basename "$l") (dropped from template)"
   done

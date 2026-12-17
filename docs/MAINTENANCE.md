@@ -15,6 +15,7 @@ dotclaude 固定 clone 在 `~/Documents/dotclaude`（家規裡的引用都寫死
 | `global/AGENTS.md`（家規） | `~/.codex/AGENTS.md` symlink；Claude 經 `global/CLAUDE.md` 第一行 `@` import |
 | `global/CLAUDE.md`（Claude 專屬） | `~/.claude/CLAUDE.md` symlink |
 | `.claude/skills/r-*` | 逐個 symlink 進 `~/.claude/skills/` |
+| `mods/*` | 逐個 symlink 進 `~/.claude/skills/` |
 | `.claude/hooks/*` | `~/.claude/settings.json` 的 SessionStart / Stop 直接執行這裡的腳本 |
 | `docs/MAINTENANCE.md`、`docs/ADR-FORMAT.md` | 以絕對路徑引用 |
 
@@ -98,5 +99,5 @@ dotclaude 固定 clone 在 `~/Documents/dotclaude`（家規裡的引用都寫死
 ## 6. 同步紀律
 
 - 改 dotclaude 的制度檔 → commit → push。這台機器的所有專案立刻生效；別台機器 `git pull` 即生效。
-- 新增或移除模板 skill、改 hook 的註冊方式後，跑一次 `./sync.sh --global` 更新全域連結與 `~/.claude/settings.json`。
+- 新增或移除模板 skill 或 mod、改 hook 的註冊方式後，跑一次 `./sync.sh --global` 更新全域連結與 `~/.claude/settings.json`。
 - 新專案或舊結構的專案：跑 `./sync.sh <專案路徑>`（先 `--dry-run`）。它只刪模板副本：hooks 夾裡有專案自己的腳本、`settings.json` 有模板 hook 以外的設定時，會保留並提示手動處理。

@@ -117,17 +117,17 @@ ADRs in `docs/adr/` are loaded on demand (not auto-injected) — they record one
 
 ## User-Level Tools
 
-This repo holds the house rules, skills and hooks. Machine-wide Claude Code tools — the status line and mods (e.g. the `ports-backlog` pane) — live in the [dotfiles](https://github.com/rudd6617/dotfiles) repo under `claude/`, installed by its `install.sh`.
+This repo holds the house rules, skills, hooks and two mods: `mods/agent-band` (running subagents above the prompt) and `mods/reply-color` (colored prompts and replies), linked into `~/.claude/skills/` by `sync.sh --global`. Other machine-wide Claude Code tools — the status line and the `ports-backlog` mod — live in the [dotfiles](https://github.com/rudd6617/dotfiles) repo under `claude/`, installed by its `install.sh`.
 
 ## Usage
 
 Clone this repo to `~/Documents/dotclaude` (the rules reference that path), then install it machine-wide once:
 
 ```bash
-~/Documents/dotclaude/sync.sh --global      # ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, skills, hooks; add --dry-run to preview
+~/Documents/dotclaude/sync.sh --global      # ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, skills, mods, hooks; add --dry-run to preview
 ```
 
-After that, editing anything under `global/`, `.claude/skills/` or `.claude/hooks/` takes effect in every project at once — no sync. Re-run `--global` only after adding or removing a skill.
+After that, editing anything under `global/`, `.claude/skills/` or `.claude/hooks/` takes effect in every project at once — no sync. Re-run `--global` only after adding or removing a skill or mod.
 
 **A project** holds only its own files. Set one up, or tidy a project from the old copy-everything layout:
 

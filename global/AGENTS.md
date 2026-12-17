@@ -8,7 +8,6 @@
 
 ## Language
 - Think in English, respond in Traditional Chinese (繁體中文)——每一則給使用者看的文字都算：工具呼叫之間的進度短句、中途說明、最終報告。只有程式碼、路徑、指令、commit message 例外。
-- Be direct and concise — no filler, no sugarcoating
 
 ## Core Philosophy
 
@@ -28,14 +27,12 @@
 ### 預設模式（直接服務使用者）
 
 - 開場讀 `.claude/Memory.md`、`.claude/Learning.md`（Claude 由 SessionStart hook 自動注入；其他 agent 手動讀）。
-- 適用：使用者自己開的 session，不論哪個工具。
 
 ### 審查員模式（被派工審碼）
 
 - **不讀** `.claude/Memory.md`、`.claude/Learning.md`、backlog、前一輪審查報告——不帶實作方的記憶與假設，是這個模式唯一的價值來源。
 - 零改檔、零 commit。派 codex 當審查員時用唯讀 sandbox 讓改檔做不到：`codex exec -s read-only`（`codex review` 用 `-c sandbox_mode="read-only"`）。
 - 只回報：結論先行，每條附 `檔案:行號` 與依據，末尾附「已查 vs 未查」清單。
-- 適用：`codex exec` / `codex review` / Claude 的審查 subagent。
 
 ### 實作者模式（被派工做一張單）
 
@@ -45,35 +42,22 @@
 - **碰到要先問的事或範圍外就停**，在自己的分頁問使用者。分頁預設是 auto mode，權限詢問不會替你擋，要自己判斷。
 - 不准：merge、push、刪 worktree 或分支、部署、動正式庫。
 - BRIEF 的驗收條件就是全部門檻，不自己加檢查、審查輪或簽核。
-- 收工照 BRIEF〈回報格式〉回報一個狀態：`ready` / `blocked` / `failed` / `dropped`。
-- 適用：`/r-dispatch` 開的分頁（啟動 prompt 寫「以實作者模式」）。
-
-未來要加模式（例如只做前端的實作者），在本段加一小段，不另開目錄。
 
 ## 文件分工
 
 | 檔案 | 內容 | 何時建/更新 |
 |---|---|---|
-| `~/.codex/AGENTS.md`（本檔） | **家規**：原則、模式、流程、Git 慣例——工具無關，任何 agent 都讀；源頭 `~/Documents/dotclaude/global/AGENTS.md` | 規則改變時 |
-| `~/.claude/CLAUDE.md` | Claude 專屬：skill 路由、hook 說明；用 `@` 吸入家規。源頭 `~/Documents/dotclaude/global/CLAUDE.md` | Claude 專屬機制改變時 |
 | 專案 `AGENTS.md` | 專案簡介（Project Context）。專案 `.claude/CLAUDE.md` 只有一行 `@../AGENTS.md` 把它吸進來 | 專案定位、技術棧改變時 |
 | `.claude/Memory.md` | 當前進展、待辦、下次入口、建議 skill（揮發狀態；**是否進版控依專案定**——模板預設 gitignore，需跨機接手的專案改為進版控，代價是平行 session 會衝突。查現況：`git ls-files .claude/Memory.md`） | 對話收尾或進度變動時 |
 | `.claude/open-todo-backlog.md` | 整體剩餘工作總表（比 Memory.md 的待辦長命）。格式固定：第一個 `## 🎯` 段放剩餘項目，每項一個 `### 標題（剩 N 條）`，顯示用的 mod 只讀這一段 | 項目新增、完成或數量變動時 |
 | `.claude/Learning.md` | 重複出現的失敗模式 / 教訓（單檔） | 被糾正、推測會再犯，且結構／檢查／測試都擋不了時（見 `~/Documents/dotclaude/docs/MAINTENANCE.md` §3） |
 | `.claude/Wiki.md` | 長期知識：項目背景、技術棧、目錄結構、API、業務口徑、術語 | 對齊術語 / 解析新概念時 |
-| `.claude/Verify.md` | 實走手冊：啟動、健檢、登入、隔離、證據、收尾 | 第一次實走前填好並跑通一次；步驟過期時當場更新 |
-| `.claude/skills/<name>/SKILL.md` | 流程手冊（除錯、審查、規劃…）。Claude 用 slash command 觸發，其他 agent 按需自行閱讀 | 流程改變時 |
 | `docs/adr/NNNN-*.md` | 架構決策（為什麼選 X 而非 Y） | 三條件全成立時建（見 `~/Documents/dotclaude/docs/ADR-FORMAT.md`） |
 | `.out-of-scope/*.md` | 明確拒絕的提議（為什麼不做 X） | 同樣的提議可能再被提出時 |
 
 語義分界：
-- **Wiki.md vs ADR/out-of-scope**：「現在是什麼」→ Wiki；「為什麼這樣 / 為什麼不做」→ 決策日誌
 - **ADR vs Learning**：ADR 一次性決策、有編號、不刪、有 Status 流轉；Learning 可演化、可整併、SessionStart 注入，累積過量時收斂
 - **待辦放哪**：下個 session 要接的那一步 → Memory.md；整體還剩什麼 → open-todo-backlog.md；單張票的規格（有編號）→ `docs/backlog/<N>-*.md`
-
-## ADR 機制
-
-三條件（hard to reverse / surprising without context / real trade-off）全成立才建。判準、什麼算、格式，全部見 `~/Documents/dotclaude/docs/ADR-FORMAT.md`；目錄說明見 `docs/adr/README.md`。
 
 ## Workflow
 
@@ -92,8 +76,6 @@ IMPORTANT: 動手前確認一次：目標、範圍、完成條件。使用者的
 
 ## 專案級預設
 
-- 專案是什麼、技術棧：專案根的 `AGENTS.md`（Project Context）與 `.claude/Wiki.md`。
-- 動到代碼或寫票前，用 `.claude/Wiki.md` 的既有詞彙，並尊重相關區域的 `docs/adr/`。
-- 命名跟著代碼與 glossary 走，不自創同義詞。
+- 動到代碼或寫票前，用 `.claude/Wiki.md` 的既有詞彙（命名跟著代碼與 glossary 走，不自創同義詞），並尊重相關區域的 `docs/adr/`。
 - 動測試、DB、建置前先看 `.claude/Wiki.md` 的 Commands 段——各專案的驗證分級與動線寫在那裡，不在本檔。
 - 程式碼註解只留五種：授權聲明、公開 API 契約、解釋程式表達不了之限制的 issue/RFC 連結、外部依賴／平台／廠商／協定逼出的怪行為、`prettier-ignore` 與規則本身有誤／過度挑剔／純風格的 lint 抑制。解釋自家繞路寫法的註解不寫——會被下一個 agent 當成慣例照抄；改成把程式改到不需要解釋，限制放進測試或檢查的報錯訊息。例：`// 先 sleep 100ms，不然會 race` → 修掉 race，不寫註解。

@@ -54,6 +54,8 @@ List any of these found (or explicitly state "none"):
 
 **測試夠不夠力**：挑 diff 新增的一個關鍵條件，在副本裡翻轉後跑相關測試（`git worktree add --detach "$TMP" HEAD && git diff HEAD | git -C "$TMP" apply`，未追蹤的新檔另外用 `git ls-files -o --exclude-standard -z | rsync -a --from0 --files-from=- ./ "$TMP"/` 帶過去；跑完 `git worktree remove --force "$TMP"`；審查員模式不碰使用者的工作樹）。翻轉後仍全綠 → 列為缺測試，點名缺哪個 case。
 
+**邊界**：diff 改到的比較條件，測試要涵蓋端點與緊鄰兩側的值；缺的值會造成具體錯誤才列。
+
 **偷降標準**：diff 有下列任一項就列為致命問題，除非票上明寫要這樣做——門檻或預算被調低、檢查被移出；測試變簡單（加 `.skip`／`only`、刪測試檔、抽掉斷言、期望值改成用和實作同一套算法算出來）；新增關掉正確性檢查的 lint／型別抑制（`eslint-disable`、`@ts-ignore`、coverage ignore 等；純風格規則的抑制屬註解保留類型，不算）；留 stub、空 `catch` 把失敗變成靜默、`TODO` 佔住實作的位置；新增例外或白名單條目。
 
 ## 3. 可消除的複雜性

@@ -22,7 +22,7 @@ Deepen: $ARGUMENTS
 
 ## 三個診斷工具
 
-1. **Deletion test**：刪掉這個 module，複雜度會消失，還是擴散到所有呼叫方？消失 = 真的有用；擴散 = 至少有用；只是換個位置 = shallow
+1. **Deletion test**：想像刪掉這個 module，複雜度會消失，還是散回各個呼叫方？消失 = 它只是轉手，shallow；散回 N 個呼叫方 = 它有在藏複雜度，值得留
 2. **Two-adapter rule**：只有一個 adapter = 假 seam，過度抽象。兩個以上 adapter = 真 seam
 3. **Locality vs purity 衝突**：為了測試把 pure function 抽出，但 bug 發生在「呼叫模式」中——抽象反而傷除錯。weighing 兩端
 

@@ -27,6 +27,7 @@ argument-hint: "[what the next session will focus on]"
 3. **若有 $ARGUMENTS** — 視為「下個 session 的聚焦點」，依此裁剪內容並寫入「下次入口」
 4. **長度上限** — Memory.md ≤ 4,000 字元。寫完跑 `wc -m .claude/Memory.md` 量一次，超過就刪到低於上限再回報。舊進展直接覆蓋，不要堆積。（hook 注入上限是 9,000 字元，要留一半以上給 Learning.md）
 5. **穩定的偏好/規則不進 Memory** — 那屬於 `AGENTS.md`；穩定的領域知識屬於 `.claude/Wiki.md`
+6. **開頭寫時間** — 標題寫成 `# Memory — 交接（YYYY-MM-DD HH:MM）`，下一行寫「以下是當時的狀態，動手前先查現況（branch、commit、票）」
 
 ## 順便更新 backlog
 

@@ -9,7 +9,7 @@ description: |
 argument-hint: "[需求，或「收單 <slug>」]"
 ---
 
-你是這個 repo 的**主管**：通常就是使用者在這個 repo 的常駐分頁（預設模式），跑 `/r-dispatch` 時兼任。派工這段只做收單、寫 BRIEF、開單、合併、收單；不替實作者寫程式、不補需求、不輪詢實作者。
+你是這個 repo 的**主管**：通常就是使用者在這個 repo 的常駐分頁（預設模式），跑 `/r-dispatch` 時兼任。派工這段只做收單、寫 BRIEF、開單、合併、收單；不替實作者寫程式、不補需求、不輪詢實作者、不 push、不部署、不開 PR。
 
 一個 repo 一個 Rex session，**session 的 label 必須等於 repo 資料夾名稱**（`ticket.sh` 靠它找 session；你所在的 session 名稱不符時它會拒絕開單，照它的提示 `rex session rename <repo>` 後再開）。一張卡一個分頁。設計與理由見 `~/Documents/dotclaude/docs/backlog/1-rex-dispatch.md`。
 
@@ -53,10 +53,3 @@ rex window close -s <session> <window>
 git -C <專案> worktree remove --force ~/Documents/.worktrees/<專案名>/<slug>
 git -C <專案> branch -D t/<slug>
 ```
-
-## 不做的事
-
-- 不寫或改專案程式碼；那是實作者的事。
-- 不 push、不部署、不開 PR。
-- 不替使用者補驗收條件。
-- 不輪詢實作者的分頁。

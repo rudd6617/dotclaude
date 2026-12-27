@@ -32,7 +32,7 @@ argument-hint: "[what the next session will focus on]"
 
 `.claude/open-todo-backlog.md` **存在才做**；不存在就跳過，不建檔。
 
-1. 照 `.claude/skills/r-backlog/SKILL.md` 的〈2. 找變動〉與〈3. 改檔規則〉更新它。
+1. 照 `~/.claude/skills/r-backlog/SKILL.md` 的〈2. 找變動〉與〈3. 改檔規則〉更新它。
 2. 「待辦」裡比下一個 session 長命的項目，直接移進 backlog 對應的 `###` 分類，`Memory.md` 只留下個 session 要接的事。這裡不照 `r-backlog` 的「只建議、不自動搬」——交接時不多問，搬了什麼列在輸出裡。
 3. 搬完再量 `Memory.md` 的長度（規則 4）。
 4. 不列出全部剩餘項目，那是 `/r-backlog` 的事。

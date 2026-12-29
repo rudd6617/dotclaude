@@ -65,8 +65,8 @@ grep -q "created Rex session demo" <<<"$out"; check "outside Rex, a new session 
 [ $rc -eq 0 ] && [ -f "$wt/BRIEF.md" ] && [ "$(git -C "$wt" branch --show-current)" = t/fix-a ]
 check "open makes worktree on t/<slug> with BRIEF.md" $?
 grep -q "^new demo -c $proj --json" "$FAKE_REX_LOG"; check "open creates the project session when missing" $?
-grep -qF -- "window new -s session:new fix-a 修 A -c $wt --interactive --env DISPATCH_TICKET=fix-a --focus=false --json -- claude" "$FAKE_REX_LOG"
-check "tab opened in that session, in the worktree, with --interactive" $?
+grep -qF -- "window new -s session:new fix-a 修 A -c $wt --interactive --env DISPATCH_TICKET=fix-a --focus=false --json -- claude --name fix-a " "$FAKE_REX_LOG"
+check "tab opened in that session, in the worktree, with --interactive, agent named after the slug" $?
 
 # 4. BRIEF.md never shows up as a change, in the worktree or the main folder
 [ -z "$(git -C "$wt" status --porcelain)" ] && [ -z "$(git -C "$proj" status --porcelain)" ]

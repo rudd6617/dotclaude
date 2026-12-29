@@ -48,6 +48,8 @@
 - 收單時主管自己重跑驗證、拿 base 版本確認測試會紅，不只信回報；有痕跡可查的禁止動作就查。
 - 實作者在分頁實際跑過哪些指令，主管看不到，只能靠間接痕跡；這是 auto mode 下仍存在的盲點。
 
+**2026-12-29 減步驟**：12/10 到 12/28 合併 44 張（thec-ops 43、pinfa-transfer 1），使用者覺得繁瑣。紀錄顯示多餘的是「收單」後再問一次合併、剛談定的方案再確認一次 BRIEF、請使用者轉達 rebase，三項都拿掉。rebase 通知走 `SendMessage`（12/15 起主管已自行這樣做過）；開單改帶 `claude --name <slug>`，讓主管認得出是哪張單。
+
 ## 和 Matt Pocock 做法的差異
 
 - 相同：先寫任務書；一張單一個隔離分支；做完就清掉。
@@ -95,13 +97,13 @@ dotclaude/
 1. `git worktree add`
 2. 把 BRIEF.md 放進 worktree，並寫進 `.git/info/exclude`，所以永遠不會被 commit
 3. 用 `rex ls --json` 找 label 等於專案名的 session：沒有就 `rex new <專案> -c <主資料夾> --json` 建一個；找到不只一個就停下來問使用者
-4. `rex window new -s <session> "<slug> 中文短名" -c <worktree> --interactive --focus=false --json -- claude "以實作者模式讀 BRIEF.md 開工"`，起 agent 的同時就把 prompt 交給它；`--interactive` 讓 node／pnpm 版本跟著專案的 mise 設定走（見〈已確認的事實〉）
+4. `rex window new -s <session> "<slug> 中文短名" -c <worktree> --interactive --focus=false --json -- claude --name <slug> "以實作者模式讀 BRIEF.md 開工"`，起 agent 的同時就把 prompt 交給它；`--interactive` 讓 node／pnpm 版本跟著專案的 mise 設定走（見〈已確認的事實〉）
 
 **收單**（`ticket.sh close <專案> <slug>`）：
 1. 檢查 worktree 沒有未提交的改動，而且分支已經合進 main。任何一項不成立就停下來，不刪
 2. `rex window close -s <session> <window>` → `git worktree remove` → `git branch -d`。順序不影響結果（已實測），先關 tab 只是讓畫面先收乾淨
 
-**合併**（已定：方案 A）：主管在本機跑 `git merge --ff-only`，合併前問使用者。不開 PR。
+**合併**（已定：方案 A）：主管在本機跑 `git merge --ff-only`，使用者說「收單」就算同意，檢查有異常或合併等於上線的專案才再問（2026-12-29 改）。不開 PR。
 
 **BRIEF 分八段**：使用者原話／目標／驗收條件／scope／out-of-scope／ask-first／驗證指令／回報格式
 - 「使用者原話」一字不改照貼。實作者以原話為準，其他段落和原話衝突時照原話做。
@@ -131,7 +133,7 @@ dotclaude/
 | 風險 | 處理 |
 |---|---|
 | `AGENTS.md` 會同步到所有專案 | 只是新增一個模式。沒指定模式的 session 行為不變 |
-| 合併進 main 會改到主資料夾的檔案；thec-ocr-service 的正式服務就從主資料夾跑，合併等於直接上線；thec-ops 的 `make deploy` 也從主資料夾建置（這台 Mac mini 就是正式機），合併後下一次部署就帶上去 | 合併一律問使用者；`r-dispatch` 裡把這種專案特別標出來 |
+| 合併進 main 會改到主資料夾的檔案；thec-ocr-service 的正式服務就從主資料夾跑，合併等於直接上線；thec-ops 的 `make deploy` 也從主資料夾建置（這台 Mac mini 就是正式機），合併後下一次部署就帶上去 | 合併等於上線的專案一律再問；其他專案說「收單」就算同意，收單後提醒部署 |
 | worktree 裡沒有 `Memory.md`（它不進版控） | 實作 agent 靠 BRIEF 就夠 |
 | 實作 agent 寫進 `Learning.md` 的內容，會跟著分支合回 main | 合併時會一起看到 |
 | 不是 git repo 的專案（例如 thec-devflow） | 主管拒收，並告訴使用者原因 |

@@ -86,7 +86,7 @@ cmd_open() {
   fi
 
   out=$(rex window new -s "$session" "$slug${title:+ $title}" -c "$wt" --interactive \
-        --env "DISPATCH_TICKET=$slug" --focus=false --json -- claude "$PROMPT") \
+        --env "DISPATCH_TICKET=$slug" --focus=false --json -- claude --name "$slug" "$PROMPT") \
     || die "worktree $wt is ready, but opening the Rex tab failed"
 
   echo "opened $slug"

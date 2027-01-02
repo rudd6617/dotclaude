@@ -9,15 +9,25 @@ items (the same counting rule /r-backlog uses for "剩 N 條").
 Usage:
   backlog-view.py [PATH ...]          show items grouped by tag
   backlog-view.py --check [PATH ...]  list untagged items; exit 1 if any
+  backlog-view.py --number PATH ...   give tagged items without one a number, B-N
+
+A number stays with its item for good: "- [可做] B-45 text". The next free one is
+kept in the file as "<!-- next: B-46 -->", so that a deleted number is not used
+again. An item that lost its number gets it back from the last commit.
 PATH is a repo folder or a backlog file. Without PATH, every repo up to two
 levels under ~/Documents is scanned.
 """
+import difflib
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 REL = Path(".claude/open-todo-backlog.md")
 TAG = re.compile(r"^\[(等:([^\]\s][^\]]*)|可做|觸發)\]\s*")
+NUMBER = re.compile(r"^B-(\d+)\s+")
+NEXT = re.compile(r"^<!-- next: B-(\d+) -->$")
+SAME = 0.6
 WIDTH = 60
 
 
@@ -35,7 +45,10 @@ def resolve(arg):
 
 def items(path):
     """Yield (line_no, category, text) for each counted item."""
-    lines = path.read_text(encoding="utf-8").split("\n")
+    yield from items_in(path.read_text(encoding="utf-8").split("\n"))
+
+
+def items_in(lines):
     start = next((i for i, l in enumerate(lines) if l.startswith("## 🎯")), None)
     if start is None:
         return
@@ -56,17 +69,78 @@ def items(path):
             yield no, cat, text
 
 
+def split_number(text):
+    """(tag with its space, number or None, the rest), or None without a tag."""
+    tag = TAG.match(text)
+    if not tag:
+        return None
+    rest = text[tag.end():]
+    number = NUMBER.match(rest)
+    return tag.group(0).strip(), int(number.group(1)) if number else None, rest[number.end():] if number else rest
+
+
+def committed(path):
+    run = subprocess.run(["git", "-C", str(path.parent), "show", f"HEAD:./{path.name}"], capture_output=True, text=True)
+    return run.stdout.split("\n") if run.returncode == 0 else []
+
+
+def assign_numbers(path):
+    """Number the items of one file. Returns what was done, as text."""
+    lines = path.read_text(encoding="utf-8").split("\n")
+    found = [(no - 1, split_number(text)) for no, _, text in items_in(lines)]
+    found = [(at, parts) for at, parts in found if parts]
+    used = [number for _, (_, number, _) in found if number is not None]
+    twice = sorted({n for n in used if used.count(n) > 1})
+    if twice:
+        sys.exit(f"{path}: used twice: " + ", ".join(f"B-{n}" for n in twice))
+    before = [split_number(text) for _, _, text in items_in(committed(path))]
+    lost = {p[1]: p[2] for p in before if p and p[1] is not None and p[1] not in used}
+    counter = next((i for i, l in enumerate(lines) if NEXT.match(l)), None)
+    upcoming = max([0, *used, *lost]) + 1
+    if counter is not None:
+        upcoming = max(upcoming, int(NEXT.match(lines[counter]).group(1)))
+    done = []
+    for at, (tag, number, text) in found:
+        if number is not None:
+            continue
+        score, old = max(((difflib.SequenceMatcher(None, was, text).ratio(), n) for n, was in lost.items()), default=(0, None))
+        if score >= SAME:
+            number = old
+            del lost[old]
+        else:
+            number, upcoming = upcoming, upcoming + 1
+        lines[at] = lines[at].replace(tag, f"{tag} B-{number}", 1)
+        done.append(f"B-{number}  {short(text)}")
+    marker = f"<!-- next: B-{upcoming} -->"
+    if counter is not None:
+        lines[counter] = marker
+    elif found:
+        start = next(i for i, l in enumerate(lines) if l.startswith("## 🎯"))
+        lines[start:start] = [marker, ""]
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return done
+
+
 def short(text):
     return text if len(text) <= WIDTH else text[:WIDTH] + "…"
 
 
 def main(argv):
     check = "--check" in argv
-    args = [a for a in argv if a != "--check"]
+    number = "--number" in argv
+    args = [a for a in argv if a not in ("--check", "--number")]
+    if number and not args:
+        sys.exit("--number needs a PATH")
     paths = [resolve(a) for a in args] if args else discover(Path.home() / "Documents")
     missing = [p for p in paths if not p.is_file()]
     if missing:
         sys.exit("no backlog file: " + ", ".join(map(str, missing)))
+
+    if number:
+        for path in paths:
+            done = assign_numbers(path)
+            print("\n".join(done) if done else "all numbered")
+        return 0
 
     groups = {"我": [], "別人": {}, "可做": [], "觸發": [], "未標記": []}
     for path in paths:
